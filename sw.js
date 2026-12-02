@@ -1,4 +1,4 @@
-const V='wird-v4';
+const V='wird-v5';
 const SHELL=['./','index.html','style.css','app.js','manifest.webmanifest','f_NotoNaskhArabic-Regular.ttf','f_NotoNaskhArabic-Bold.ttf','d_quran.json','d_duas.json','d_refs.json','i_icon-192.png','i_icon-512.png'];
 const AUDIO=["a_10_1.mp3", "a_11_1.mp3", "a_12_1.mp3", "a_13_1.mp3", "a_13_4.mp3", "a_18_1.mp3", "a_19_1.mp3", "a_19_2.mp3", "a_20_1.mp3", "a_20_2.mp3", "a_21_1.mp3", "a_21_6.mp3", "a_22_1.mp3", "a_24_1.mp3", "a_25_1.mp3", "a_26_1.mp3", "a_26_3.mp3", "a_27_1.mp3", "a_27_4.mp3", "a_27_6.mp3", "a_6_1.mp3", "a_7_1.mp3", "a_7_2.mp3"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(async c=>{await c.addAll(SHELL);for(const a of AUDIO){try{await c.add(a)}catch(_){}}}).then(()=>self.skipWaiting()))});
