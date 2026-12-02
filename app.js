@@ -292,6 +292,8 @@ function vTimes(){
   <div class="card"><h3>تنبيه «قوم صلي»</h3>
   <div class="muted">لما التطبيق يكون مفتوح وقت الصلاة، تظهر شاشة كاملة «قوم صلي» مع اهتزاز${perm==='granted'?' وإشعار':''}.</div>
   <div class="btnrow"><button class="btn" data-act="notif">${perm==='granted'?'✅ الإشعارات شغالة':'🔔 فعّل الإشعارات'}</button><button class="btn alt" data-act="test">جرّب الشاشة</button></div>
+  <div class="btnrow"><button class="btn ${st.adhanOff?'alt':'gold'}" data-act="adhantog">${st.adhanOff?'🔇 الأذان متوقف (اضغط للتشغيل)':'🕌 الأذان شغال ✓ (اضغط للإيقاف)'}</button></div>
+  <div class="muted">الأذان بيشتغل مع شاشة «قوم صلي» لما التطبيق يكون مفتوح. التسجيل: أذان بصوت صباح فخري، ملكية عامة من ويكيميديا كومنز.</div>
   ${perm==='denied'?'<div class="muted" style="color:var(--red)">الإشعارات مرفوضة من إعدادات المتصفح. فعّلها من إعدادات الموقع.</div>':''}
   <div class="warn"><b>بصراحة:</b> التطبيق مش بيقدر يرن لوحده وهو مقفول. المتصفحات ما بتسمحش لموقع بتنبيه موقوت في الخلفية من غير سيرفر إشعارات. التنبيه بيشتغل وهو مفتوح (أو لسه في الخلفية على أندرويد). لتنبيه مضمون وهو مقفول استخدم زر «منبّهات التقويم» تحت.</div>
   <div class="btnrow"><button class="btn gold" data-act="ics">📅 منبّهات التقويم (٣٠ يوم)</button></div>
@@ -349,10 +351,14 @@ function showOverlay(k,test){
   ovAt=Date.now();updOv();
   document.body.appendChild(ov);ov.dataset.k=k;
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
+  playAdhan();
 }
+let ADHAN=null;
+function playAdhan(){if(st.adhanOff)return;try{ADHAN=ADHAN||new Audio('adhan.mp3');ADHAN.currentTime=0;const p=ADHAN.play();if(p)p.catch(()=>{})}catch(e){}}
+function stopAdhan(){if(ADHAN){try{ADHAN.pause();ADHAN.currentTime=0}catch(e){}}}
 const LOCK=120000;
 function updOv(){const b=document.getElementById('ovbtn');if(!b)return;const left=LOCK-(Date.now()-ovAt);if(left>0){b.disabled=true;const m=Math.ceil(left/1000);b.textContent='قمت للصلاة (بعد '+n2a(Math.floor(m/60))+':'+n2a(pad(m%60,2))+')'}else{b.disabled=false;b.textContent='قمت للصلاة'}}
-function closeOv(){if(ov){ov.remove();ov=null}}
+function closeOv(){if(ov){stopAdhan();ov.remove();ov=null}}
 async function notify(k){
   if(!('Notification' in window)||Notification.permission!=='granted')return;
   const o={body:'حان الآن موعد صلاة '+NAMES[k]+'. اللي في إيدك يستنى.',tag:'prayer-'+k,requireInteraction:true,vibrate:[400,150,400],icon:'i_icon-192.png',lang:'ar',dir:'rtl'};
@@ -392,6 +398,7 @@ document.addEventListener('click',async e=>{
     const p=await Notification.requestPermission();if(p!=='granted'){toast('لازم تسمح بالإشعارات');return}
     const r=await syncPush(true);const m=document.getElementById('pushmsg');
     if(r===true){toast('تمام، التنبيه شغال وهو مقفول');if(m)m.textContent='التنبيه وهو مقفول مفعّل ✓'}else{toast('ما اشتغلش، جرّب تاني بعد شوية');if(m)m.textContent='حصلت مشكلة في التفعيل. تأكد إن التطبيق مضاف للشاشة الرئيسية وجرّب تاني.'}}
+  else if(a==='adhantog'){st.adhanOff=!st.adhanOff;save();render(true)}
   else if(a==='saltog'){const S=salSt();S.on=!S.on;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();if(S.on&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();render(true)}
   else if(a==='salmin'){const S=salSt();S.min=+t.dataset.m;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();render(true)}
   else if(a==='salics'){const b=new Blob([salIcs()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='salawat.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
