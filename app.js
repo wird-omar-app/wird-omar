@@ -296,14 +296,17 @@ function vTimes(){
   <div class="warn"><b>بصراحة:</b> التطبيق مش بيقدر يرن لوحده وهو مقفول. المتصفحات ما بتسمحش لموقع بتنبيه موقوت في الخلفية من غير سيرفر إشعارات. التنبيه بيشتغل وهو مفتوح (أو لسه في الخلفية على أندرويد). لتنبيه مضمون وهو مقفول استخدم زر «منبّهات التقويم» تحت.</div>
   <div class="btnrow"><button class="btn gold" data-act="ics">📅 منبّهات التقويم (٣٠ يوم)</button></div>
   <div class="muted">بيحمّل ملف يتفتح في تقويم الموبايل، وفيه كل صلاة بمنبّه في وقتها. بعد ٣٠ يوم حمّله تاني. أنا ما قدرتش أجرّب التقويم على جهازك بالذات.</div></div>`}
-let ov=null,alerted=(()=>{try{return JSON.parse(localStorage.getItem('wird.alerted')||'{}')}catch(e){return{}}})();
+let ov=null,ovAt=0,alerted=(()=>{try{return JSON.parse(localStorage.getItem('wird.alerted')||'{}')}catch(e){return{}}})();
 function showOverlay(k,test){
   if(ov)return;
   ov=document.createElement('div');ov.className='ovl';ov.setAttribute('role','alertdialog');
-  ov.innerHTML=`<div class="ovl-in"><div class="ovl-star">✦</div><h1>قوم صلي</h1><p class="ovl-p">حان الآن موعد صلاة <b>${NAMES[k]}</b></p><p class="ovl-s">اللي في إيدك يستنى. الصلاة أولاً.</p><button class="btn gold" data-act="ovdone">قمت للصلاة</button><button class="btn alt ovl-snz" data-act="ovsnooze">ذكّرني بعد ٥ دقايق</button></div>`;
+  ov.innerHTML=`<div class="ovl-in"><div class="ovl-star">✦</div><h1>قوم صلي</h1><p class="ovl-p">حان الآن موعد صلاة <b>${NAMES[k]}</b></p><p class="ovl-s">اللي في إيدك يستنى. الصلاة أولاً.</p><button class="btn gold" id="ovbtn" data-act="ovdone" disabled></button>${test?'<button class="btn alt ovl-snz" data-act="ovdone">إغلاق المعاينة</button>':''}</div>`;
+  ovAt=Date.now();updOv();
   document.body.appendChild(ov);ov.dataset.k=k;
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
 }
+const LOCK=120000;
+function updOv(){const b=document.getElementById('ovbtn');if(!b)return;const left=LOCK-(Date.now()-ovAt);if(left>0){b.disabled=true;const m=Math.ceil(left/1000);b.textContent='قمت للصلاة (بعد '+n2a(Math.floor(m/60))+':'+n2a(pad(m%60,2))+')'}else{b.disabled=false;b.textContent='قمت للصلاة'}}
 function closeOv(){if(ov){ov.remove();ov=null}}
 async function notify(k){
   if(!('Notification' in window)||Notification.permission!=='granted')return;
@@ -314,7 +317,7 @@ function tick(){
   const now=nowD(),t=timesFor(now),nx=nextPrayer(now);
   const chip=$('#nextchip');if(chip)chip.textContent=NAMES[nx.k]+' بعد '+countdown(nx.t-now);
   const a=$('#nxtname');if(a){a.textContent=NAMES[nx.k];$('#nxtleft').textContent='بعد '+countdown(nx.t-now)}
-  if(ov)return;
+  if(ov){updOv();return}
   if(st.snooze&&now.getTime()>=st.snooze.at){const k=st.snooze.k;st.snooze=null;save();showOverlay(k);notify(k);return}
   for(const k of FIVE){const d=t[k],key=sameDay(d,now)?now.toDateString()+k:'';
     if(now>=d&&now-d<15*60000&&!alerted[key]){alerted[key]=1;
@@ -332,7 +335,7 @@ function icsText(){
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!t.dataset.act)return;const a=t.dataset.act;
   if(a==='ovdone')closeOv();
-  else if(a==='ovsnooze'){const k=ov&&ov.dataset.k;closeOv();st.snooze={k,at:Date.now()+fakeOff+5*60000};save();toast('هفكّرك بعد ٥ دقايق')}
+  else if(false){const k=ov&&ov.dataset.k;closeOv();st.snooze={k,at:Date.now()+fakeOff+5*60000};save();toast('هفكّرك بعد ٥ دقايق')}
   else if(a==='test'){showOverlay(nextPrayer(nowD()).k,true)}
   else if(a==='notif'){if(!('Notification' in window)){toast('المتصفح ده مش بيدعم الإشعارات. على آيفون ضيف التطبيق للشاشة الرئيسية الأول');return}
     const p=await Notification.requestPermission();if(p==='granted')notify(nextPrayer(nowD()).k);render(true)}
