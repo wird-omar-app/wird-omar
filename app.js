@@ -303,6 +303,8 @@ function salCard(){const S=salSt();const ms=[15,30,60,120];
   <div class="btnrow"><button class="btn ${S.on?'gold':'alt'}" data-act="saltog">${S.on?'مفعّل ✓ (اضغط للإيقاف)':'متوقف (اضغط للتشغيل)'}</button></div>
   <div class="muted" style="margin-top:8px">كل كام دقيقة؟</div>
   <div class="btnrow">${ms.map(m=>`<button class="btn ${S.min===m?'gold':'alt'}" data-act="salmin" data-m="${m}">${m===60?'ساعة':m===120?'ساعتين':n2a(m)+' دقيقة'}</button>`).join('')}</div>
+  <div class="btnrow"><button class="btn gold" data-act="pushon" id="pushbtn">🔔 فعّل التنبيه وهو مقفول</button></div>
+  <div class="muted" id="pushmsg">${localStorage.getItem('wird.push')?'التنبيه وهو مقفول مفعّل ✓':'على آيفون: ضيف التطبيق للشاشة الرئيسية الأول (iOS 16.4 أو أحدث) وافتحه منها، وبعدين اضغط الزرار. الإشعار بصوت الموبايل العادي.'}</div>
   <div class="btnrow"><button class="btn alt" data-act="saltest">جرّب الآن (مع الصوت)</button></div>
   <div class="muted">والتطبيق مفتوح: رسالة مع نغمة قصيرة هادية. في الخلفية: إشعار بصوت الموبايل العادي لو سمحت بالإشعارات. لو التطبيق اتقفل خالص مش هيشتغل.</div>
   <div class="btnrow"><button class="btn gold" data-act="salics">📅 منبّهات تقويم للصلاة على النبي (من ٨ ص لـ ١٠ م)</button></div>
@@ -319,6 +321,20 @@ function salIcs(){const S=salSt(),out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-
     for(let t=d0.getTime();t<=d0.getTime()+14*3600e3;t+=S.min*60000){if(t<=now.getTime())continue;
       out.push('BEGIN:VEVENT','UID:sal-'+(n++)+'@wird-omar','DTSTAMP:'+stamp,'DTSTART:'+z(new Date(t)),'DTEND:'+z(new Date(t+5*60000)),'SUMMARY:اللهم صل وسلم على نبينا محمد','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:اللهم صل وسلم على نبينا محمد','TRIGGER:PT0S','END:VALARM','END:VEVENT')}}
   out.push('END:VCALENDAR');return out.join('\r\n')}
+
+const PUBKEY='BK5NZy4wc1DmRtw5P6bHqlP1gHMYSUy4RAhuOlQfSSG50jMRHLDV2U7dBmS_alqV5jG8GrdSKV66YyO0mwpJvnk',PUSHURL='https://salah-push.omarhani-python.workers.dev/sub';
+function u8(b){const p='='.repeat((4-b.length%4)%4),s=(b+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(s);return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))}
+async function syncPush(first){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window))throw new Error('nosupport');
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(PUBKEY)});
+    const l=loc(),S=salSt();
+    const r=await fetch(PUSHURL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),lat:l.lat,lng:l.lng,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Africa/Cairo',pr:true,sal:{on:S.on,min:S.min},test:!!first})});
+    if(!r.ok)throw new Error('srv'+r.status);
+    localStorage.setItem('wird.push','1');return true}
+  catch(e){return e}}
 function salShow(){
   const m='اللهم صل وسلم على نبينا محمد';
   if(document.hidden){if('Notification' in window&&Notification.permission==='granted'){const o={body:m,tag:'salawat',silent:false,icon:'i_icon-192.png',lang:'ar',dir:'rtl'};navigator.serviceWorker.ready.then(r=>r.showNotification('صلّ على النبي ﷺ',o)).catch(()=>{try{new Notification('صلّ على النبي ﷺ',o)}catch(_){}})}return}
@@ -369,10 +385,15 @@ document.addEventListener('click',async e=>{
   else if(a==='notif'){if(!('Notification' in window)){toast('المتصفح ده مش بيدعم الإشعارات. على آيفون ضيف التطبيق للشاشة الرئيسية الأول');return}
     const p=await Notification.requestPermission();if(p==='granted')notify(nextPrayer(nowD()).k);render(true)}
   else if(a==='geo'){if(!navigator.geolocation){toast('الموقع مش متاح');return}
-    navigator.geolocation.getCurrentPosition(p=>{st.loc={lat:+p.coords.latitude.toFixed(4),lng:+p.coords.longitude.toFixed(4),name:'موقعك الحالي'};save();render(true)},()=>toast('ما قدرتش أحدد موقعك. هنكمل بالقاهرة'),{timeout:10000})}
-  else if(a==='cairo'){delete st.loc;save();render(true)}
-  else if(a==='saltog'){const S=salSt();S.on=!S.on;lastSal=Date.now();save();if(S.on&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();render(true)}
-  else if(a==='salmin'){const S=salSt();S.min=+t.dataset.m;lastSal=Date.now();save();render(true)}
+    navigator.geolocation.getCurrentPosition(p=>{st.loc={lat:+p.coords.latitude.toFixed(4),lng:+p.coords.longitude.toFixed(4),name:'موقعك الحالي'};save();if(localStorage.getItem('wird.push'))syncPush();render(true)},()=>toast('ما قدرتش أحدد موقعك. هنكمل بالقاهرة'),{timeout:10000})}
+  else if(a==='cairo'){delete st.loc;save();if(localStorage.getItem('wird.push'))syncPush();render(true)}
+  else if(a==='pushon'){
+    if(!('Notification' in window)||!('PushManager' in window)){toast('على آيفون ضيف التطبيق للشاشة الرئيسية الأول وافتحه منها');return}
+    const p=await Notification.requestPermission();if(p!=='granted'){toast('لازم تسمح بالإشعارات');return}
+    const r=await syncPush(true);const m=document.getElementById('pushmsg');
+    if(r===true){toast('تمام، التنبيه شغال وهو مقفول');if(m)m.textContent='التنبيه وهو مقفول مفعّل ✓'}else{toast('ما اشتغلش، جرّب تاني بعد شوية');if(m)m.textContent='حصلت مشكلة في التفعيل. تأكد إن التطبيق مضاف للشاشة الرئيسية وجرّب تاني.'}}
+  else if(a==='saltog'){const S=salSt();S.on=!S.on;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();if(S.on&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();render(true)}
+  else if(a==='salmin'){const S=salSt();S.min=+t.dataset.m;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();render(true)}
   else if(a==='salics'){const b=new Blob([salIcs()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='salawat.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
   else if(a==='saltest'){salShow();if(document.hidden===false){}}
   else if(a==='ics'){const b=new Blob([icsText()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='mawaqeet-salah.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
