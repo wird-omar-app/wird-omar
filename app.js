@@ -295,7 +295,36 @@ function vTimes(){
   ${perm==='denied'?'<div class="muted" style="color:var(--red)">الإشعارات مرفوضة من إعدادات المتصفح. فعّلها من إعدادات الموقع.</div>':''}
   <div class="warn"><b>بصراحة:</b> التطبيق مش بيقدر يرن لوحده وهو مقفول. المتصفحات ما بتسمحش لموقع بتنبيه موقوت في الخلفية من غير سيرفر إشعارات. التنبيه بيشتغل وهو مفتوح (أو لسه في الخلفية على أندرويد). لتنبيه مضمون وهو مقفول استخدم زر «منبّهات التقويم» تحت.</div>
   <div class="btnrow"><button class="btn gold" data-act="ics">📅 منبّهات التقويم (٣٠ يوم)</button></div>
-  <div class="muted">بيحمّل ملف يتفتح في تقويم الموبايل، وفيه كل صلاة بمنبّه في وقتها. بعد ٣٠ يوم حمّله تاني. أنا ما قدرتش أجرّب التقويم على جهازك بالذات.</div></div>`}
+  <div class="muted">بيحمّل ملف يتفتح في تقويم الموبايل، وفيه كل صلاة بمنبّه في وقتها. بعد ٣٠ يوم حمّله تاني. أنا ما قدرتش أجرّب التقويم على جهازك بالذات.</div></div>
+  ${salCard()}`}
+function salCard(){const S=salSt();const ms=[15,30,60,120];
+  return `<div class="card"><h3>تذكير الصلاة على النبي ﷺ</h3>
+  <div class="muted">${'اللهم صل وسلم على نبينا محمد'} كل فترة تظهر لك رسالة هادية.</div>
+  <div class="btnrow"><button class="btn ${S.on?'gold':'alt'}" data-act="saltog">${S.on?'مفعّل ✓ (اضغط للإيقاف)':'متوقف (اضغط للتشغيل)'}</button></div>
+  <div class="muted" style="margin-top:8px">كل كام دقيقة؟</div>
+  <div class="btnrow">${ms.map(m=>`<button class="btn ${S.min===m?'gold':'alt'}" data-act="salmin" data-m="${m}">${m===60?'ساعة':m===120?'ساعتين':n2a(m)+' دقيقة'}</button>`).join('')}</div>
+  <div class="btnrow"><button class="btn alt" data-act="saltest">جرّب الآن (مع الصوت)</button></div>
+  <div class="muted">والتطبيق مفتوح: رسالة مع نغمة قصيرة هادية. في الخلفية: إشعار بصوت الموبايل العادي لو سمحت بالإشعارات. لو التطبيق اتقفل خالص مش هيشتغل.</div>
+  <div class="btnrow"><button class="btn gold" data-act="salics">📅 منبّهات تقويم للصلاة على النبي (من ٨ ص لـ ١٠ م)</button></div>
+  <div class="muted">دي بتشتغل والتطبيق مقفول. بتحمّل ملف يتفتح في تقويم الموبايل بالفترة اللي اخترتها (٧ أيام لو الفترة نص ساعة أو أقل، و٣٠ يوم لو أكتر). صوت المنبّه هو نغمة تنبيه التقويم الافتراضية في موبايلك، مش صوت مخصص. تقدر تغيّرها من إعدادات الموبايل. أنا ما جرّبتهاش على جهازك بالذات.</div></div>`}
+const salSt=()=>{st.sal=Object.assign({on:true,min:30},st.sal||{});return st.sal};
+let lastSal=Date.now();
+let AC=null;
+function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime;[[523.25,0],[659.25,.22],[783.99,.44]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.18,t+d+.03);g.gain.exponentialRampToValueAtTime(.001,t+d+1.4);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+1.5)});try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}catch(e){}}
+document.addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}},{once:true});
+function salIcs(){const S=salSt(),out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//wird-omar//ar//EN','CALSCALE:GREGORIAN'];
+  const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const days=S.min<=30?7:30,now=new Date(),stamp=z(now);let n=0;
+  for(let i=0;i<days;i++){const d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,8,0,0);
+    for(let t=d0.getTime();t<=d0.getTime()+14*3600e3;t+=S.min*60000){if(t<=now.getTime())continue;
+      out.push('BEGIN:VEVENT','UID:sal-'+(n++)+'@wird-omar','DTSTAMP:'+stamp,'DTSTART:'+z(new Date(t)),'DTEND:'+z(new Date(t+5*60000)),'SUMMARY:اللهم صل وسلم على نبينا محمد','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:اللهم صل وسلم على نبينا محمد','TRIGGER:PT0S','END:VALARM','END:VEVENT')}}
+  out.push('END:VCALENDAR');return out.join('\r\n')}
+function salShow(){
+  const m='اللهم صل وسلم على نبينا محمد';
+  if(document.hidden){if('Notification' in window&&Notification.permission==='granted'){const o={body:m,tag:'salawat',silent:false,icon:'i_icon-192.png',lang:'ar',dir:'rtl'};navigator.serviceWorker.ready.then(r=>r.showNotification('صلّ على النبي ﷺ',o)).catch(()=>{try{new Notification('صلّ على النبي ﷺ',o)}catch(_){}})}return}
+  chime();const t=$('#toast');t.textContent='﷽ '+m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),7000)}
+function salTick(){const S=salSt();if(!S.on||ov)return;if(Date.now()-lastSal>=S.min*60000){lastSal=Date.now();salShow()}}
+setInterval(salTick,5000);
 let ov=null,ovAt=0,alerted=(()=>{try{return JSON.parse(localStorage.getItem('wird.alerted')||'{}')}catch(e){return{}}})();
 function showOverlay(k,test){
   if(ov)return;
@@ -342,10 +371,14 @@ document.addEventListener('click',async e=>{
   else if(a==='geo'){if(!navigator.geolocation){toast('الموقع مش متاح');return}
     navigator.geolocation.getCurrentPosition(p=>{st.loc={lat:+p.coords.latitude.toFixed(4),lng:+p.coords.longitude.toFixed(4),name:'موقعك الحالي'};save();render(true)},()=>toast('ما قدرتش أحدد موقعك. هنكمل بالقاهرة'),{timeout:10000})}
   else if(a==='cairo'){delete st.loc;save();render(true)}
+  else if(a==='saltog'){const S=salSt();S.on=!S.on;lastSal=Date.now();save();if(S.on&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();render(true)}
+  else if(a==='salmin'){const S=salSt();S.min=+t.dataset.m;lastSal=Date.now();save();render(true)}
+  else if(a==='salics'){const b=new Blob([salIcs()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='salawat.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+  else if(a==='saltest'){salShow();if(document.hidden===false){}}
   else if(a==='ics'){const b=new Blob([icsText()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='mawaqeet-salah.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 });
 setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-window.__calc=calcTimes;
+window.__calc=calcTimes;window.__salIcs=salIcs;
 
 const VIEWS={hifz:vHifz,times:vTimes,wudu:vWudu,prayer:vPrayer,duas:vDuas,about:vAbout};
 const SUBS={hifz:'ورد اليوم من القرآن',times:'مواقيت الصلاة والتنبيه',wudu:'صفة الوضوء',prayer:'صفة الصلاة',duas:'أدعية بالصوت',about:'المصادر والتثبيت'};
