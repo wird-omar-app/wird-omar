@@ -70,3 +70,4 @@ details summary{cursor:pointer;color:var(--green);font-weight:700;padding:6px 0}
 .ovl-in{max-width:420px;width:100%}.ovl-in h1{font-size:64px;margin:6px 0;color:#fff}.ovl-star{color:#e5c06a;font-size:44px}
 .ovl-p{font-size:24px;margin:8px 0}.ovl-s{font-size:18px;color:#e5c06a;margin:0 0 24px}
 .ovl .btn{display:block;width:100%;font-size:22px;min-height:58px;margin:10px 0}.ovl .btn.alt{background:transparent;color:#fff;border-color:#fff;font-size:17px;min-height:48px}
+.surh{font-size:17px;color:var(--gold);margin:10px 0 0;font-weight:700}
