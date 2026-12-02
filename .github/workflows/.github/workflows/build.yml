@@ -1,0 +1,21 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch audio, fonts and icons
+        run: |
+          if [ -f a_6_1.mp3 ]; then echo done; exit 0; fi
+          bash fetch.sh
+          git config user.name "wird-omar"
+          git config user.email "omarhani.python@gmail.com"
+          git add -A
+          git commit -m "Add audio, fonts and icons"
+          git push
