@@ -19,3 +19,14 @@ jobs:
           git add -A
           git commit -m "Add audio, fonts and icons"
           git push
+      - name: Fetch adhan audio
+        run: |
+          if [ -f adhan.mp3 ]; then echo done; exit 0; fi
+          curl -fsSL -A "Mozilla/5.0" -o adhan_src.mp3 "https://upload.wikimedia.org/wikipedia/commons/2/27/Call_to_prayer_by_Sabah_Fakhry.mp3"
+          ffmpeg -y -v error -i adhan_src.mp3 -ac 1 -ar 22050 -b:a 48k adhan.mp3
+          rm adhan_src.mp3
+          git config user.name "wird-omar"
+          git config user.email "omarhani.python@gmail.com"
+          git add adhan.mp3
+          git commit -m "Add adhan audio (public domain)"
+          git push
