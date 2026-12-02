@@ -61,3 +61,12 @@ details summary{cursor:pointer;color:var(--green);font-weight:700;padding:6px 0}
 .day:last-child{border:0}
 .day .t{flex:1}
 @media (min-width:700px){body{font-size:18px}}
+
+.nextchip{font-size:14px;color:#e5c06a;margin-top:2px;min-height:1.4em}
+.nextbox{text-align:center;background:var(--green);color:#fff;border:0}.nextbox h2{color:#fff;font-size:30px;margin:0}.nextbox .big{font-size:20px;color:#e5c06a}.nextbox .muted{color:#cfe0d8}
+.nowrow td{background:#efe6cf;font-weight:700}
+.warn{background:#fbeee9;border:1px solid #e6c2b8;border-radius:12px;padding:10px;margin:10px 0;font-size:15px}
+.ovl{position:fixed;inset:0;z-index:99;background:linear-gradient(160deg,#0f4c3a,#07281f);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.ovl-in{max-width:420px;width:100%}.ovl-in h1{font-size:64px;margin:6px 0;color:#fff}.ovl-star{color:#e5c06a;font-size:44px}
+.ovl-p{font-size:24px;margin:8px 0}.ovl-s{font-size:18px;color:#e5c06a;margin:0 0 24px}
+.ovl .btn{display:block;width:100%;font-size:22px;min-height:58px;margin:10px 0}.ovl .btn.alt{background:transparent;color:#fff;border-color:#fff;font-size:17px;min-height:48px}
