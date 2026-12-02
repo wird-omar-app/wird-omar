@@ -100,14 +100,25 @@ function chunkSurah(s){
   return out;
 }
 let PLAN=[];
+const SEG=(sn,a,b)=>{const s=Q.find(x=>x.n===sn);return {s:sn,name:s.name,a,b,total:s.ayahs.length,only:!!s.only}};
 function buildPlan(){
   PLAN=[];
-  Q.forEach(s=>chunkSurah(s).forEach(([a,b],k,arr)=>PLAN.push({s:s.n,name:s.name,a:a+1,b:b+1,total:s.ayahs.length,part:k+1,parts:arr.length})));
+  // اليوم الأول: الفاتحة وآية الكرسي
+  PLAN.push({segs:[SEG(1,1,7),SEG(2,255,255)],part:1,parts:1});
+  // اليوم الثاني: الإخلاص والفلق والناس والنصر
+  PLAN.push({segs:[112,113,114,110].map(n=>SEG(n,1,Q.find(x=>x.n===n).ayahs.length)),part:1,parts:1});
+  // بعد كده: كل سورة كاملة في يوم، والكوثر مع الكافرون في يوم واحد (حسب طلب عمر)
+  const skip=new Set([1,2,112,113,114,110,108,109]);
+  Q.filter(s=>!skip.has(s.n)||s.n===108).forEach(s=>{
+    if(s.n===108)PLAN.push({segs:[108,109].map(n=>SEG(n,1,Q.find(x=>x.n===n).ayahs.length)),part:1,parts:1});
+    else PLAN.push({segs:[SEG(s.n,1,s.ayahs.length)],part:1,parts:1});
+  });
   PLAN.forEach((d,i)=>d.i=i);
 }
-const dayVerses=d=>{const s=Q.find(x=>x.n===d.s);const r=[];for(let a=d.a;a<=d.b;a++)r.push({a,t:s.ayahs[a-1]});return r};
-const dayLabel=d=>d.a===d.b?`سورة ${d.name} آية ${n2a(d.a)}`:(d.a===1&&d.b===d.total?`سورة ${d.name} كاملة`:`سورة ${d.name} الآيات ${n2a(d.a)}–${n2a(d.b)}`);
-const dayUrls=d=>{const u=[];for(let a=d.a;a<=d.b;a++)u.push(verseUrl(d.s,a));return u};
+const dayVerses=d=>{const r=[];d.segs.forEach((g,k)=>{const s=Q.find(x=>x.n===g.s);if(d.segs.length>1)r.push({h:'سورة '+g.name+(g.only?' (آية الكرسي)':'')});for(let a=g.a;a<=g.b;a++)r.push({a,t:s.ayahs[a-1]})});return r};
+const segLabel=g=>g.only?'آية الكرسي':(g.a===1&&g.b===g.total?`سورة ${g.name}`:`سورة ${g.name} الآيات ${n2a(g.a)}–${n2a(g.b)}`);
+const dayLabel=d=>d.segs.length>1?d.segs.map(segLabel).join(' + '):(d.segs[0].only?'آية الكرسي':segLabel(d.segs[0])+(d.segs[0].a===1&&d.segs[0].b===d.segs[0].total?' كاملة':''));
+const dayUrls=d=>{const u=[];d.segs.forEach(g=>{for(let a=g.a;a<=g.b;a++)u.push(verseUrl(g.s,a))});return u};
 const curIdx=()=>{let i=0;while(i<PLAN.length&&st.done[i])i++;return i};
 let viewIdx=null;
 
@@ -129,7 +140,7 @@ async function vHifz(){
   if(doneToday&&!st.extra&&viewIdx==null)h+=`<div class="card"><h2>أحسنت يا عمر، ورد اليوم تم ✓</h2><div class="muted">تقدر تراجعه تحت، أو تبدأ ورد بكرة دلوقتي.</div><div class="btnrow"><button class="btn gold" data-act="extra">ابدأ ورد الغد الآن</button></div></div>`;
   h+=`<div class="card"><div><span class="pill">اليوم ${n2a(d.i+1)}</span>${d.parts>1?`<span class="pill">جزء ${n2a(d.part)} من ${n2a(d.parts)}</span>`:''}${isDone?'<span class="pill ok">محفوظ ✓</span>':''}</div>
   <h2>${dayLabel(d)}</h2>
-  <div class="quran">${dayVerses(d).map(v=>`<span class="v">${v.t}<span class="vnum">﴿${n2a(v.a)}﴾</span></span>`).join('')}</div>
+  <div class="quran">${dayVerses(d).map(v=>v.h?`<div class="surh">${v.h}</div>`:`<span class="v">${v.t}<span class="vnum">﴿${n2a(v.a)}﴾</span></span>`).join('')}</div>
   <div class="btnrow">${playBtn(dayUrls(d),'استمع للقارئ','')}${playBtn(dayUrls(d),'كرّر ٣ مرات','alt',3)}</div>
   <div class="src">النص: المصحف برواية حفص (رسم عثماني) من alquran.cloud، وتمت مطابقته آية آية مع api.quran.com. الصوت: الشيخ مشاري العفاسي من everyayah.com. يحتاج الصوت إنترنت.</div></div>`;
   h+=`<div class="card"><h2>صوتك</h2><div class="muted">اسمع الآية من القارئ أكثر من مرة، ثم سجّل صوتك وأنت تقرأ من الحفظ، ثم اسمع نفسك. التسجيل يبقى على جهازك فقط.</div>
@@ -144,7 +155,7 @@ async function vHifz(){
   // review
   const done=Object.keys(st.done).map(Number).sort((a,b)=>b-a).slice(0,10);
   if(done.length){h+=`<div class="card"><h2>مراجعة</h2><div class="muted">آخر ما حفظته. راجعه كل يوم قبل ورد الجديد.</div>`+done.map(i=>`<div class="day"><div class="t">${dayLabel(PLAN[i])}</div>${playBtn(dayUrls(PLAN[i]),'استمع','alt')}${recKeysCache.includes('d'+i)?`<button class="btn alt sm" data-own="d${i}" data-label="صوتك">▶ صوتك</button>`:''}</div>`).join('')+'</div>'}
-  h+=`<details class="card"><summary>كيف تُحسب كمية اليوم؟</summary><div class="muted">السورة القصيرة جداً (٥ آيات أو أقل) تُحفظ كاملة في يوم. غير ذلك: آية أو آيتان في اليوم، وإذا كانت الآيات قصيرة جداً تزيد إلى ٣ أو ٤. الترتيب: الفاتحة ثم من سورة الناس صعوداً إلى سورة النبأ (جزء عمّ، ${n2a(PLAN.length)} يوماً).</div></details>`;
+  h+=`<details class="card"><summary>كيف يترتب الحفظ؟</summary><div class="muted">اليوم الأول: الفاتحة وآية الكرسي. اليوم الثاني: الإخلاص والفلق والناس والنصر. بعد كده كل يوم سورة كاملة من قصار السور، والكوثر مع الكافرون في يوم واحد.</div></details>`;
   return h;
 }
 function pillSrc(arr){return arr&&arr.length?`<span class="pill ok">مطابَق مع ${n2a(arr.join('، '))}</span>`:''}
@@ -228,7 +239,7 @@ function vDuas(){
 }
 function vAbout(){
   return `<div class="card"><h2>المصادر</h2>
-  <p><b>نص القرآن:</b> المصحف برواية حفص (رسم عثماني)، من واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a> (نسخة Tanzil)، وتمت مطابقة كل الآيات المستخدمة (${n2a(Q.reduce((a,s)=>a+s.ayahs.length,0))} آية) مع <a href="https://quran.com" target="_blank" rel="noopener">api.quran.com</a> بلا فروق في الحروف.</p>
+  <p><b>نص القرآن:</b> المصحف برواية حفص (رسم عثماني)، من واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a> (نسخة Tanzil)، وتمت مطابقة كل الآيات المستخدمة (${n2a(Q.reduce((a,s)=>a+s.ayahs.filter(Boolean).length,0))} آية) مع <a href="https://quran.com" target="_blank" rel="noopener">api.quran.com</a> بلا فروق في الحروف.</p>
   <p><b>تلاوة الآيات:</b> الشيخ مشاري العفاسي من <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a> (بث مباشر، يحتاج إنترنت).</p>
   <p><b>الأدعية:</b> «حصن المسلم» للقحطاني. النص والتسجيل الصوتي (بصوت حمد الدريهم) من مستودع <a href="https://github.com/rn0x/Adhkar-json" target="_blank" rel="noopener">rn0x/Adhkar-json</a>. المستودع لا يذكر رخصة صريحة، فالتسجيلات للاستخدام الشخصي. الأدعية المكتوب عليها «مطابَق» قورنت حرفياً مع نص الحديث على <a href="https://sunnah.com" target="_blank" rel="noopener">sunnah.com</a>.</p>
   <p><b>الأحاديث:</b> <a href="https://sunnah.com" target="_blank" rel="noopener">sunnah.com</a>، والروابط بجانب كل خطوة.</p>
@@ -370,6 +381,7 @@ async function boot(){
   try{
     const [q,d,r]=await Promise.all(['d_quran.json','d_duas.json','d_refs.json'].map(u=>fetch(u).then(x=>x.json())));
     Q=q;DUAS=d;REFS=r;DM=Object.fromEntries(d.map(x=>[x.id,x]));buildPlan();
+    if(st.pv!==2){st.done={};st.extra=false;st.pv=2;save();try{recKeys().then(k=>k.forEach(x=>recDel(x)))}catch(e){}}
   }catch(e){view.innerHTML='<div class="card">تعذّر تحميل البيانات. افتح التطبيق مرة واحدة مع الإنترنت.</div>';return}
   const r=location.hash.replace('#/','');route=VIEWS[r]?r:'hifz';
   const m=location.search.match(/day=(\d+)/);if(m)viewIdx=Math.min(+m[1],PLAN.length-1);
