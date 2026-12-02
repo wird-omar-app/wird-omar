@@ -236,8 +236,105 @@ function vAbout(){
   <p class="muted">التطبيق للتعلم والتذكير وليس فتوى. تفاصيل الفقه المختلف فيها لم تُدرج، فاسأل أهل العلم عن مذهبك. تسجيلات صوتك تُحفظ على جهازك فقط ولا تُرسل لأي جهة.</p></div>
   <div class="card"><h3>تثبيت التطبيق</h3><div class="muted">آيفون: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». أندرويد: قائمة المتصفح ثم «تثبيت التطبيق».</div></div>`;
 }
-const VIEWS={hifz:vHifz,wudu:vWudu,prayer:vPrayer,duas:vDuas,about:vAbout};
-const SUBS={hifz:'ورد اليوم من القرآن',wudu:'صفة الوضوء',prayer:'صفة الصلاة',duas:'أدعية بالصوت',about:'المصادر والتثبيت'};
+/* ---------- prayer times ---------- */
+const CAIRO={lat:30.0444,lng:31.2357,name:'القاهرة'};
+const NAMES={fajr:'الفجر',sunrise:'الشروق',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+const FIVE=['fajr','dhuhr','asr','maghrib','isha'];
+const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
+const fixh=x=>{x=x%24;return x<0?x+24:x};
+function sunAt(jd){const D=jd-2451545.0;const g=rad((357.529+0.98560028*D)%360);const q=(280.459+0.98564736*D)%360;
+  const L=rad((q+1.915*Math.sin(g)+0.020*Math.sin(2*g))%360);const e=rad(23.439-0.00000036*D);
+  let ra=deg(Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)))/15;ra=fixh(ra);
+  return {decl:Math.asin(Math.sin(e)*Math.sin(L)),eqt:q/15-ra}}
+/* Egyptian General Authority of Survey: Fajr 19.5, Isha 17.5, Asr shadow x1 */
+function calcTimes(date,lat,lng){
+  const y=date.getFullYear(),m=date.getMonth(),d=date.getDate();
+  const base=Date.UTC(y,m,d);const jd=base/86400000+2440587.5+(12-lng/15)/24;
+  const s=sunAt(jd);const la=rad(lat);
+  let eq=s.eqt;if(eq>12)eq-=24;if(eq<-12)eq+=24;
+  const noon=12-lng/15-eq;
+  const T=a=>{const c=(-Math.sin(rad(a))-Math.sin(la)*Math.sin(s.decl))/(Math.cos(la)*Math.cos(s.decl));return Math.acos(Math.max(-1,Math.min(1,c)))*180/Math.PI/15};
+  const asrA=Math.atan(1/(1+Math.tan(Math.abs(la-s.decl))));
+  const ta=Math.acos((Math.sin(asrA)-Math.sin(la)*Math.sin(s.decl))/(Math.cos(la)*Math.cos(s.decl)))*180/Math.PI/15;
+  const h={fajr:noon-T(19.5),sunrise:noon-T(0.833),dhuhr:noon,asr:noon+ta,maghrib:noon+T(0.833),isha:noon+T(17.5)};
+  const o={};for(const k in h){o[k]=new Date(Math.round((base+h[k]*3600000)/60000)*60000)}
+  return o}
+const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+const fakeOff=(()=>{const m=location.search.match(/fake=(\d+):(\d+)/);if(!m)return 0;const n=new Date(),t=new Date();t.setHours(+m[1],+m[2],0,0);return t-n})();
+const nowD=()=>new Date(Date.now()+fakeOff);
+const loc=()=>st.loc||CAIRO;
+const fmt=d=>d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',hour12:true});
+function timesFor(d){const l=loc();return calcTimes(d,l.lat,l.lng)}
+function nextPrayer(now){
+  let t=timesFor(now);for(const k of FIVE)if(t[k]>now)return {k,t:t[k]};
+  const tm=new Date(now.getTime()+864e5);t=timesFor(tm);return {k:'fajr',t:t.fajr,tomorrow:true}}
+function countdown(ms){const m=Math.max(0,Math.round(ms/60000));const h=Math.floor(m/60),mm=m%60;
+  return (h?n2a(h)+' س ':'')+n2a(mm)+' د'}
+function vTimes(){
+  const now=nowD(),t=timesFor(now),nx=nextPrayer(now),l=loc();
+  const perm=('Notification' in window)?Notification.permission:'unsupported';
+  const rows=['fajr','sunrise','dhuhr','asr','maghrib','isha'].map(k=>`<tr class="${nx.k===k&&!nx.tomorrow||nx.tomorrow&&k==='fajr'?'nowrow':''}"><td>${NAMES[k]}</td><td>${fmt(t[k])}</td></tr>`).join('');
+  return `<div class="card nextbox"><div class="muted">الصلاة الجاية</div><h2 id="nxtname">${NAMES[nx.k]}</h2><div class="big" id="nxtleft">بعد ${countdown(nx.t-now)}</div></div>
+  <div class="card"><h3>مواقيت اليوم · ${l.name}</h3><table>${rows}</table>
+  <div class="btnrow"><button class="btn alt" data-act="geo">📍 استخدم موقعي</button>${st.loc?'<button class="btn alt" data-act="cairo">القاهرة</button>':''}</div>
+  <div class="src">طريقة الحساب: الهيئة المصرية العامة للمساحة (الفجر ١٩٫٥° والعشاء ١٧٫٥°، العصر بظل المثل). المصدر: <a href="https://aladhan.com/calculation-methods" target="_blank" rel="noopener">قائمة طرق الحساب</a>. الأوقات محسوبة داخل التطبيق من الإحداثيات (القاهرة ٣٠٫٠٤٤°، ٣١٫٢٣٦°) وتتوافق مع حساب الهيئة بفرق دقيقة أو دقيقتين، فتأكد من الأذان المحلي.</div></div>
+  <div class="card"><h3>تنبيه «قوم صلي»</h3>
+  <div class="muted">لما التطبيق يكون مفتوح وقت الصلاة، تظهر شاشة كاملة «قوم صلي» مع اهتزاز${perm==='granted'?' وإشعار':''}.</div>
+  <div class="btnrow"><button class="btn" data-act="notif">${perm==='granted'?'✅ الإشعارات شغالة':'🔔 فعّل الإشعارات'}</button><button class="btn alt" data-act="test">جرّب الشاشة</button></div>
+  ${perm==='denied'?'<div class="muted" style="color:var(--red)">الإشعارات مرفوضة من إعدادات المتصفح. فعّلها من إعدادات الموقع.</div>':''}
+  <div class="warn"><b>بصراحة:</b> التطبيق مش بيقدر يرن لوحده وهو مقفول. المتصفحات ما بتسمحش لموقع بتنبيه موقوت في الخلفية من غير سيرفر إشعارات. التنبيه بيشتغل وهو مفتوح (أو لسه في الخلفية على أندرويد). لتنبيه مضمون وهو مقفول استخدم زر «منبّهات التقويم» تحت.</div>
+  <div class="btnrow"><button class="btn gold" data-act="ics">📅 منبّهات التقويم (٣٠ يوم)</button></div>
+  <div class="muted">بيحمّل ملف يتفتح في تقويم الموبايل، وفيه كل صلاة بمنبّه في وقتها. بعد ٣٠ يوم حمّله تاني. أنا ما قدرتش أجرّب التقويم على جهازك بالذات.</div></div>`}
+let ov=null,alerted=(()=>{try{return JSON.parse(localStorage.getItem('wird.alerted')||'{}')}catch(e){return{}}})();
+function showOverlay(k,test){
+  if(ov)return;
+  ov=document.createElement('div');ov.className='ovl';ov.setAttribute('role','alertdialog');
+  ov.innerHTML=`<div class="ovl-in"><div class="ovl-star">✦</div><h1>قوم صلي</h1><p class="ovl-p">حان الآن موعد صلاة <b>${NAMES[k]}</b></p><p class="ovl-s">اللي في إيدك يستنى. الصلاة أولاً.</p><button class="btn gold" data-act="ovdone">قمت للصلاة</button><button class="btn alt ovl-snz" data-act="ovsnooze">ذكّرني بعد ٥ دقايق</button></div>`;
+  document.body.appendChild(ov);ov.dataset.k=k;
+  try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
+}
+function closeOv(){if(ov){ov.remove();ov=null}}
+async function notify(k){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const o={body:'حان الآن موعد صلاة '+NAMES[k]+'. اللي في إيدك يستنى.',tag:'prayer-'+k,requireInteraction:true,vibrate:[400,150,400],icon:'i_icon-192.png',lang:'ar',dir:'rtl'};
+  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('قوم صلي',o)}catch(e){try{new Notification('قوم صلي',o)}catch(_){}}
+}
+function tick(){
+  const now=nowD(),t=timesFor(now),nx=nextPrayer(now);
+  const chip=$('#nextchip');if(chip)chip.textContent=NAMES[nx.k]+' بعد '+countdown(nx.t-now);
+  const a=$('#nxtname');if(a){a.textContent=NAMES[nx.k];$('#nxtleft').textContent='بعد '+countdown(nx.t-now)}
+  if(ov)return;
+  if(st.snooze&&now.getTime()>=st.snooze.at){const k=st.snooze.k;st.snooze=null;save();showOverlay(k);notify(k);return}
+  for(const k of FIVE){const d=t[k],key=sameDay(d,now)?now.toDateString()+k:'';
+    if(now>=d&&now-d<15*60000&&!alerted[key]){alerted[key]=1;
+      const o={};Object.keys(alerted).slice(-20).forEach(x=>o[x]=1);alerted=o;
+      try{localStorage.setItem('wird.alerted',JSON.stringify(alerted))}catch(e){}
+      showOverlay(k);notify(k);return}}
+}
+function icsText(){
+  const l=loc(),out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//wird-omar//ar//EN','CALSCALE:GREGORIAN'];
+  const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const base=nowD();base.setHours(12,0,0,0);
+  for(let i=0;i<30;i++){const d=new Date(base.getTime()+i*864e5),t=calcTimes(d,l.lat,l.lng);
+    for(const k of FIVE){out.push('BEGIN:VEVENT','UID:wird-'+i+'-'+k+'@wird-omar','DTSTAMP:'+z(new Date()),'DTSTART:'+z(t[k]),'DTEND:'+z(new Date(t[k].getTime()+10*60000)),'SUMMARY:قوم صلي - '+NAMES[k],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:قوم صلي - '+NAMES[k],'TRIGGER:PT0S','END:VALARM','END:VEVENT')}}
+  out.push('END:VCALENDAR');return out.join('\r\n')}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t||!t.dataset.act)return;const a=t.dataset.act;
+  if(a==='ovdone')closeOv();
+  else if(a==='ovsnooze'){const k=ov&&ov.dataset.k;closeOv();st.snooze={k,at:Date.now()+fakeOff+5*60000};save();toast('هفكّرك بعد ٥ دقايق')}
+  else if(a==='test'){showOverlay(nextPrayer(nowD()).k,true)}
+  else if(a==='notif'){if(!('Notification' in window)){toast('المتصفح ده مش بيدعم الإشعارات. على آيفون ضيف التطبيق للشاشة الرئيسية الأول');return}
+    const p=await Notification.requestPermission();if(p==='granted')notify(nextPrayer(nowD()).k);render(true)}
+  else if(a==='geo'){if(!navigator.geolocation){toast('الموقع مش متاح');return}
+    navigator.geolocation.getCurrentPosition(p=>{st.loc={lat:+p.coords.latitude.toFixed(4),lng:+p.coords.longitude.toFixed(4),name:'موقعك الحالي'};save();render(true)},()=>toast('ما قدرتش أحدد موقعك. هنكمل بالقاهرة'),{timeout:10000})}
+  else if(a==='cairo'){delete st.loc;save();render(true)}
+  else if(a==='ics'){const b=new Blob([icsText()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='mawaqeet-salah.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+});
+setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+window.__calc=calcTimes;
+
+const VIEWS={hifz:vHifz,times:vTimes,wudu:vWudu,prayer:vPrayer,duas:vDuas,about:vAbout};
+const SUBS={hifz:'ورد اليوم من القرآن',times:'مواقيت الصلاة والتنبيه',wudu:'صفة الوضوء',prayer:'صفة الصلاة',duas:'أدعية بالصوت',about:'المصادر والتثبيت'};
 async function render(keepScroll){
   const y=window.scrollY;
   view.innerHTML=await VIEWS[route]();
