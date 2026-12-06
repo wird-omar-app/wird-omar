@@ -237,8 +237,68 @@ function vDuas(){
   secs.forEach(([k,t])=>{h+=`<h2 style="margin:16px 4px 8px;color:var(--green)">${t}</h2>`+DUAS.filter(d=>d.sec===k).map(d=>duaCard(d.id)).join('')});
   return h;
 }
+
+/* ---------- install / permission / donations ---------- */
+function isIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function isStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
+function permSeen(){try{return +(localStorage.getItem('wird.permSeen')||0)}catch(e){return 0}}
+function setPermSeen(){try{localStorage.setItem('wird.permSeen',String(Date.now()))}catch(e){}}
+function closePerm(){const p=document.querySelector('.perm');if(p)p.remove()}
+function permStepsHtml(){
+  const ios=isIOS(),stand=isStandalone();let out='';
+  if(ios&&!stand)out+='<li><b>آيفون:</b> لازم تضيف التطبيق للشاشة الرئيسية الأول (زر المشاركة ← «إضافة إلى الشاشة الرئيسية») وتفتحه من الأيقونة، ويكون iOS 16.4 أو أحدث. الإشعارات مش بتشتغل في سفاري نفسه.</li>';
+  out+='<li><b>أندرويد (كروم):</b> اضغط على 🔒 أو ⓘ اللي جنب عنوان الموقع ← «الأذونات» ← «الإشعارات» ← «سماح»، وبعدين اعمل تحديث للصفحة.</li>';
+  out+='<li><b>لو المتصفح ما بقاش بيسأل:</b> إعدادات الموبايل ← التطبيقات ← المتصفح ← الإشعارات ← اسمح.</li>';
+  out+='<li><b>عشان الموبايل ما يقفلش التطبيق:</b> إعدادات ← البطارية ← التطبيق ← «غير مقيّد» (Unrestricted).</li>';
+  return '<ul class="perm-ul">'+out+'</ul>';
+}
+function showPerm(){
+  if(document.querySelector('.perm'))return;
+  const supported=('Notification' in window);
+  const el=document.createElement('div');el.className='perm';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+  el.innerHTML=`<div class="perm-in"><div class="perm-ic">🕌</div>
+  <h2>خلّي التطبيق ينبهك بالأذان</h2>
+  <p>عشان تنبيه الصلاة يشتغل في وقته، التطبيق محتاج إذن الإشعارات. من غير الإذن مش هيقدر ينبهك.</p>
+  ${supported?'<button class="btn gold perm-yes" data-act="permyes">اسمح بالإشعارات</button>':'<div class="muted" style="margin:10px 0">المتصفح ده مش بيدعم الإشعارات. على آيفون لازم iOS 16.4 أو أحدث والتطبيق مضاف للشاشة الرئيسية.</div>'}
+  <button class="btn alt perm-later" data-act="permlater">مش دلوقتي</button>
+  <div class="perm-steps" hidden></div>
+  <div class="muted perm-foot">الإشعارات هي الإذن الوحيد المطلوب. الموقع اختياري (لمواقيت أدق) وتقدر تفعّله من تبويب المواقيت.</div></div>`;
+  document.body.appendChild(el);
+}
+function healthCard(perm,pushSub,stand){
+  const line=(icon,txt,sub)=>`<div class="hrow"><span class="hic">${icon}</span><div><b>${txt}</b><div class="muted">${sub}</div></div></div>`;
+  const p1=perm==='granted'?line('✅','إذن الإشعارات','مفعّل'):perm==='denied'?line('⛔','إذن الإشعارات','مرفوض — لازم تسمحه من إعدادات المتصفح'):perm==='unsupported'?line('⛔','إذن الإشعارات','المتصفح ده مش بيدعمها'):line('⚠️','إذن الإشعارات','لسه ما اتأذنش');
+  const p2=pushSub?line('✅','تنبيه السيرفر (وهو مقفول)','مشترك — التنبيه بيوصل حتى لو التطبيق مقفول'):line('⚠️','تنبيه السيرفر (وهو مقفول)','مش مفعّل — من غير كده التنبيه يشتغل بس والتطبيق مفتوح');
+  const p3=stand?line('✅','التطبيق على الشاشة الرئيسية','مثبّت'):line('⚠️','التطبيق على الشاشة الرئيسية',isIOS()?'مفتوح في المتصفح — على آيفون لازم تثبّته من زر المشاركة':'مفتوح في المتصفح — تقدر تثبّته من قائمة المتصفح');
+  return `<div class="card"><h3>حالة التنبيهات</h3>${p1}${p2}${p3}
+  <div class="btnrow"><button class="btn gold" data-act="fix">صلّح الإعدادات</button><button class="btn alt" data-act="test">جرّب الشاشة</button></div>
+  <div class="src">لو الإشعارات مش بتوصل: أندرويد ← اضغط 🔒 جنب العنوان ← الأذونات ← الإشعارات ← سماح. آيفون ← لازم iOS 16.4+ والتطبيق مضاف للشاشة الرئيسية. وكمان خلّي البطارية «غير مقيّد» للتطبيق عشان النظام ما يقفلوش.</div></div>`;
+}
+function donCard(){
+  return `<div class="card don"><h3>💚 تبرع للمطور</h3>
+  <div class="muted">التطبيق مجاني وبدون إعلانات. لو حابب تدعم استمراره وتطويره، أي مبلغ بيفرق.</div>
+  <div class="donrow"><span class="donlbl">فودافون كاش</span><b class="donnum" dir="ltr">01092621246</b></div>
+  <div class="btnrow"><button class="btn gold" data-act="donate">📲 تبرع الآن</button><button class="btn alt" data-act="doncopy">انسخ الرقم</button></div>
+  <div class="btnrow"><button class="btn alt" data-act="doncontact">👤 أضف الرقم لجهات الاتصال</button></div>
+  <div class="src">«تبرع الآن» بيفتح لوحة الاتصال في موبايلك وكود تحويل فودافون كاش (<span dir="ltr">*9*7#</span>) مكتوب جاهز: تدوس اتصال، تختار «تحويل الأموال»، وتكتب الرقم <span dir="ltr">01092621246</span> والمبلغ. المتصفح ما بيقدرش يفتح تطبيق المحفظة نفسه ولا يملأ البيانات لوحده، عشان كده الرقم تحت زرار «انسخ الرقم» عشان تلزقه في أي تطبيق محفظة عندك.</div></div>`;
+}
+function saveVcf(){
+  const v=['BEGIN:VCARD','VERSION:3.0','FN:Omar Hani - فودافون كاش','N:Hani;Omar;;;','TEL;TYPE=CELL:+201092621246','NOTE:تبرع لتطبيق طريقك للجنة','END:VCARD'].join('\r\n');
+  const b=new Blob([v],{type:'text/vcard;charset=utf-8'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='omar-vodafone-cash.vcf';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast('هنفتح جهات الاتصال تحفظ الرقم');
+}
+function updBanner(){
+  if(document.getElementById('updbn'))return;
+  const b=document.createElement('div');b.id='updbn';b.className='updbn';
+  b.innerHTML='<span>فيه تحديث جديد للتطبيق</span><button class="btn gold sm" id="updgo">حدّث الآن</button>';
+  document.body.appendChild(b);
+  b.querySelector('#updgo').addEventListener('click',async()=>{
+    try{const rg=await navigator.serviceWorker.getRegistration();if(rg&&rg.waiting)rg.waiting.postMessage({type:'SKIP_WAITING'})}catch(e){}
+    b.remove();location.reload();
+  });
+}
 function vAbout(){
-  return `<div class="card"><h2>المصادر</h2>
+  return donCard()+`<div class="card"><h2>المصادر</h2>
   <p><b>نص القرآن:</b> المصحف برواية حفص (رسم عثماني)، من واجهة <a href="https://alquran.cloud" target="_blank" rel="noopener">alquran.cloud</a> (نسخة Tanzil)، وتمت مطابقة كل الآيات المستخدمة (${n2a(Q.reduce((a,s)=>a+s.ayahs.filter(Boolean).length,0))} آية) مع <a href="https://quran.com" target="_blank" rel="noopener">api.quran.com</a> بلا فروق في الحروف.</p>
   <p><b>تلاوة الآيات:</b> الشيخ مشاري العفاسي من <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a> (بث مباشر، يحتاج إنترنت).</p>
   <p><b>الأدعية:</b> «حصن المسلم» للقحطاني. النص والتسجيل الصوتي (بصوت حمد الدريهم) من مستودع <a href="https://github.com/rn0x/Adhkar-json" target="_blank" rel="noopener">rn0x/Adhkar-json</a>. المستودع لا يذكر رخصة صريحة، فالتسجيلات للاستخدام الشخصي. الأدعية المكتوب عليها «مطابَق» قورنت حرفياً مع نص الحديث على <a href="https://sunnah.com" target="_blank" rel="noopener">sunnah.com</a>.</p>
@@ -281,9 +341,11 @@ function nextPrayer(now){
   const tm=new Date(now.getTime()+864e5);t=timesFor(tm);return {k:'fajr',t:t.fajr,tomorrow:true}}
 function countdown(ms){const m=Math.max(0,Math.round(ms/60000));const h=Math.floor(m/60),mm=m%60;
   return (h?n2a(h)+' س ':'')+n2a(mm)+' د'}
-function vTimes(){
+async function vTimes(){
   const now=nowD(),t=timesFor(now),nx=nextPrayer(now),l=loc();
   const perm=('Notification' in window)?Notification.permission:'unsupported';
+  let pushSub=false;try{const rg=await navigator.serviceWorker.getRegistration();if(rg)pushSub=!!(await rg.pushManager.getSubscription())}catch(e){}
+  const stand=isStandalone();
   const rows=['fajr','sunrise','dhuhr','asr','maghrib','isha'].map(k=>`<tr class="${nx.k===k&&!nx.tomorrow||nx.tomorrow&&k==='fajr'?'nowrow':''}"><td>${NAMES[k]}</td><td>${fmt(t[k])}</td></tr>`).join('');
   return `<div class="card nextbox"><div class="muted">الصلاة الجاية</div><h2 id="nxtname">${NAMES[nx.k]}</h2><div class="big" id="nxtleft">بعد ${countdown(nx.t-now)}</div></div>
   <div class="card"><h3>مواقيت اليوم · ${l.name}</h3><table>${rows}</table>
@@ -297,7 +359,7 @@ function vTimes(){
   ${perm==='denied'?'<div class="muted" style="color:var(--red)">الإشعارات مرفوضة من إعدادات المتصفح. فعّلها من إعدادات الموقع.</div>':''}
   <div class="btnrow"><button class="btn gold" data-act="ics">📅 منبّهات التقويم (٣٠ يوم)</button></div>
   <div class="muted">بيحمّل ملف يتفتح في تقويم الموبايل، وفيه كل صلاة بمنبّه في وقتها. بعد ٣٠ يوم حمّله تاني. أنا ما قدرتش أجرّب التقويم على جهازك بالذات.</div></div>
-  ${salCard()}`}
+  ${healthCard(perm,pushSub,stand)}${salCard()}`}
 function salCard(){const S=salSt();const ms=[15,30,60,120];
   return `<div class="card"><h3>تذكير الصلاة على النبي ﷺ</h3>
   <div class="muted">${'اللهم صل وسلم على نبينا محمد'} كل فترة تظهر لك رسالة هادية.</div>
@@ -346,14 +408,20 @@ let ov=null,ovAt=0,alerted=(()=>{try{return JSON.parse(localStorage.getItem('wir
 function showOverlay(k,test){
   if(ov)return;
   ov=document.createElement('div');ov.className='ovl';ov.setAttribute('role','alertdialog');
-  ov.innerHTML=`<div class="ovl-in"><div class="ovl-star">✦</div><h1>قوم صلي</h1><p class="ovl-p">حان الآن موعد صلاة <b>${NAMES[k]}</b></p><p class="ovl-s">اللي في إيدك يستنى. الصلاة أولاً.</p><button class="btn gold" id="ovbtn" data-act="ovdone" disabled></button>${test?'<button class="btn alt ovl-snz" data-act="ovdone">إغلاق المعاينة</button>':''}</div>`;
+  ov.innerHTML=`<div class="ovl-in"><div class="ovl-star">✦</div><h1>قوم صلي</h1><p class="ovl-p">حان الآن موعد صلاة <b>${NAMES[k]}</b></p><p class="ovl-s">اللي في إيدك يستنى. الصلاة أولاً.</p><button class="btn gold" id="ovbtn" data-act="ovdone" disabled></button>${test?'<button class="btn alt ovl-snz" data-act="ovdone">إغلاق المعاينة</button>':''}${st.adhanOff?'':'<button class="btn alt ovl-snz" id="ovadhan" data-act="ovadhan" hidden>🔊 شغّل الأذان</button>'}</div>`;
   ovAt=Date.now();updOv();
   document.body.appendChild(ov);ov.dataset.k=k;
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
   playAdhan();
 }
 let ADHAN=null;
-function playAdhan(){if(st.adhanOff)return;try{ADHAN=ADHAN||new Audio('adhan.mp3');ADHAN.currentTime=0;const p=ADHAN.play();if(p)p.catch(()=>{})}catch(e){}}
+function playAdhan(){
+  if(st.adhanOff)return;
+  try{ADHAN=ADHAN||new Audio('adhan.mp3');ADHAN.currentTime=0;
+    const p=ADHAN.play();
+    if(p&&p.catch)p.catch(()=>{const b=document.getElementById('ovadhan');if(b)b.hidden=false});
+  }catch(e){const b=document.getElementById('ovadhan');if(b)b.hidden=false}
+}
 function stopAdhan(){if(ADHAN){try{ADHAN.pause();ADHAN.currentTime=0}catch(e){}}}
 const LOCK=120000;
 function updOv(){const b=document.getElementById('ovbtn');if(!b)return;const left=LOCK-(Date.now()-ovAt);if(left>0){b.disabled=true;const m=Math.ceil(left/1000);b.textContent='قمت للصلاة (بعد '+n2a(Math.floor(m/60))+':'+n2a(pad(m%60,2))+')'}else{b.disabled=false;b.textContent='قمت للصلاة'}}
@@ -398,6 +466,33 @@ document.addEventListener('click',async e=>{
     const r=await syncPush(true);const m=document.getElementById('pushmsg');
     if(r===true){toast('تمام، التنبيه شغال وهو مقفول');if(m)m.textContent='التنبيه وهو مقفول مفعّل ✓'}else{toast('ما اشتغلش، جرّب تاني بعد شوية');if(m)m.textContent='حصلت مشكلة في التفعيل. تأكد إن التطبيق مضاف للشاشة الرئيسية وجرّب تاني.'}}
   else if(a==='adhantog'){st.adhanOff=!st.adhanOff;save();render(true)}
+  else if(a==='ovadhan'){playAdhan();if(t)t.hidden=true}
+  else if(a==='permyes'){
+    if(!('Notification' in window)){const d=document.querySelector('.perm-steps');if(d){d.hidden=false;d.innerHTML=permStepsHtml()}return}
+    const p=await Notification.requestPermission();
+    if(p==='granted'){const r=await syncPush(true);setPermSeen();closePerm();toast(r===true?'تمام، هينبهك وقت الصلاة':'الإشعارات اتفعّلت، بس السيرفر ما ردّش. جرّب من تبويب المواقيت');render(true)}
+    else{setPermSeen();const d=document.querySelector('.perm-steps');if(d){d.hidden=false;d.innerHTML=permStepsHtml()}toast('الإشعارات مرفوضة — اتبع الخطوات اللي تحت')}
+  }
+  else if(a==='permlater'){setPermSeen();closePerm();toast('تمام. تقدر تفعّلها في أي وقت من تبويب المواقيت')}
+  else if(a==='fix'){
+    if(!('Notification' in window)){toast('المتصفح ده مش بيدعم الإشعارات');return}
+    let p=Notification.permission;
+    if(p==='default')p=await Notification.requestPermission();
+    if(p!=='granted'){toast('الإشعارات لسه مرفوضة. فعّلها من إعدادات المتصفح (الخطوات تحت)');render(true);return}
+    const r=await syncPush(true);
+    toast(r===true?'تمام، التنبيهات اتفعّلت':'الإشعارات شغالة بس السيرفر ما ردّش. جرّب تاني');
+    render(true)
+  }
+  else if(a==='donate'){
+    try{location.href='tel:'+encodeURIComponent('*9*7#')}catch(e){}
+    setTimeout(()=>toast('لو ما فتحش: اطلب *9*7# من لوحة الاتصال واكتب الرقم'),1500)
+  }
+  else if(a==='doncopy'){
+    const n='01092621246';
+    try{await navigator.clipboard.writeText(n);toast('الرقم اتنسخ: '+n)}
+    catch(e){const x=document.createElement('textarea');x.value=n;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.select();try{document.execCommand('copy');toast('الرقم اتنسخ: '+n)}catch(_){toast('الرقم: '+n)}x.remove()}
+  }
+  else if(a==='doncontact'){saveVcf()}
   else if(a==='saltog'){const S=salSt();S.on=!S.on;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();if(S.on&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();render(true)}
   else if(a==='salmin'){const S=salSt();S.min=+t.dataset.m;lastSal=Date.now();save();if(localStorage.getItem('wird.push'))syncPush();render(true)}
   else if(a==='salics'){const b=new Blob([salIcs()],{type:'text/calendar'});const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download='salawat.ics';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
@@ -449,7 +544,30 @@ async function boot(){
   const r=location.hash.replace('#/','');route=VIEWS[r]?r:'hifz';
   const m=location.search.match(/day=(\d+)/);if(m)viewIdx=Math.min(+m[1],PLAN.length-1);
   render();
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const ad=(location.search.match(/[?&]adhan=([a-z]+)/)||[])[1];
+  if(ad&&NAMES[ad]){
+    try{history.replaceState(null,'',location.pathname+(location.hash||''))}catch(e){}
+    alerted[nowD().toDateString()+ad]=1;
+    setTimeout(()=>showOverlay(ad),250);
+  }else if(('Notification' in window)&&Notification.permission==='default'&&Date.now()-permSeen()>3*864e5){
+    setTimeout(showPerm,1200);
+  }
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      const chk=()=>{try{reg.update()}catch(e){}};
+      setInterval(chk,60*60*1000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
+      const watch=nw=>{if(!nw)return;nw.addEventListener('statechange',()=>{if(nw.state==='installed'&&navigator.serviceWorker.controller)updBanner()})};
+      watch(reg.installing);
+      reg.addEventListener('updatefound',()=>watch(reg.installing));
+      if(reg.waiting&&navigator.serviceWorker.controller)updBanner();
+      if(localStorage.getItem('wird.push')&&('Notification' in window)&&Notification.permission==='granted'){syncPush().catch(()=>{})}
+    }).catch(()=>{});
+    navigator.serviceWorker.addEventListener('message',ev=>{
+      const k=ev.data&&ev.data.adhan;
+      if(k&&NAMES[k]){alerted[nowD().toDateString()+k]=1;showOverlay(k)}
+    });
+  }
 }
 boot();
 })();
